@@ -1,0 +1,18 @@
+#!/bin/sh
+# On uninstall, stop the tunnel and remove the lockdown (also at boot), or the
+# PC would be left with no internet and no app to unblock it.
+set -e
+case "$1" in
+remove|deconfigure)
+    pkill -TERM -f '^/usr/bin/python3 /opt/dotvpn/myvpn_helper.py' 2>/dev/null || true
+    pkill -TERM -x dotvpn 2>/dev/null || true
+    sleep 1
+    cd /opt/dotvpn && /usr/bin/python3 -c "
+import myvpn_helper as h
+h.killswitch_off(); h.linux_dns_redirect(False); h.linux_cleanup_network()
+h.linux_boot_service(False)
+st = h.load_state(); st['on'] = False; h.save_state(**st)
+" || echo "dotvpn: cleanup failed; if the internet stays blocked, run: sudo nft delete table inet myvpn_killswitch" >&2
+    ;;
+esac
+exit 0

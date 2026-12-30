@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Dot VPN
+Comment=Send all traffic through your proxy, with always-on lockdown
+Exec=/opt/dotvpn/dotvpn
+Icon=dotvpn
+Terminal=false
+Categories=Network;
+Keywords=vpn;proxy;socks5;
+StartupWMClass=dotvpn
