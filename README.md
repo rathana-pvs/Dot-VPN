@@ -1,7 +1,7 @@
 # Dot VPN
 
 A one-button app that sends **all** of your PC's traffic through your SOCKS5
-proxy (for example Decodo), with an always-on lockdown so your real IP never leaks.
+proxy (for example Decodo), with an optional always-on lockdown so your real IP never leaks.
 Works on **Linux** and **Windows**.
 
 ## Use it
@@ -21,6 +21,9 @@ tray icon to quit.
 > tunnels at once will fight each other.
 
 ## Always-on lockdown
+
+Lockdown is **off** by default. Turn it on with the switch in the window
+or in Settings.
 
 When **Lockdown** is on, your PC has **no internet at all unless the VPN is
 connected**, so your real IP can never leak:
@@ -54,6 +57,10 @@ If the internet ever stays blocked and the app can't fix it:
 3. Copy this whole folder to the Windows PC (without `.venv`) and
    double-click `windows\setup-windows.bat`. It adds a Desktop shortcut.
 4. Optional: `windows\build-exe.bat` builds a standalone `DotVPN.exe`.
+5. Optional: `windows\build-installer.bat` then builds `dist\DotVPNSetup.exe`,
+   an installer for other PCs (needs [Inno Setup](https://jrsoftware.org/isdl.php)).
+   It installs to Program Files, adds Start menu shortcuts, and its uninstaller
+   removes the lockdown firewall rules.
 
 ## Files
 

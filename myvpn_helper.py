@@ -25,6 +25,7 @@ Uses only the Python standard library, so it runs with the system Python.
 The proxy password is kept in memory; the engine's config file is deleted as
 soon as the tunnel is up.
 """
+import base64
 import ipaddress
 import json
 import os
@@ -57,6 +58,11 @@ DNS_PORT = 1053
 ROUTE_TABLE = 2122
 RULE_INDEX = 9100
 LAN_V4 = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"]
+# Tailscale's own addresses. Traffic to your tailnet stays out of the tunnel
+# and the lockdown block (it is already encrypted by Tailscale and only goes
+# to your own devices), so Tailscale keeps working next to Dot VPN.
+TAILSCALE_V4 = ["100.64.0.0/10"]
+TAILSCALE_V6 = ["fd7a:115c:a1e0::/48"]
 
 _out_lock = threading.Lock()
 
@@ -163,6 +169,8 @@ def linux_killswitch_on(proxy_ips, port):
     udp dport 53 drop
     tcp dport 53 drop
     ip daddr {{ {lan} }} accept
+    ip daddr {{ {", ".join(TAILSCALE_V4)} }} accept
+    ip6 daddr {{ {", ".join(TAILSCALE_V6)} }} accept
     ip6 daddr fe80::/10 accept
     icmpv6 type {{ nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit }} accept
   }}
@@ -272,11 +280,28 @@ WIN_GROUP = "MyVPN Kill Switch"
 
 
 def powershell(script):
+    # Not "-Command -" (stdin): there PowerShell silently drops multi-line
+    # statements and still exits 0, so firewall rules were never created.
+    # Ending with "exit 0" keeps ignored (SilentlyContinue) errors from
+    # failing the call; errors under 'Stop' still exit 1 before reaching it.
+    script = "$ProgressPreference = 'SilentlyContinue'\n" + script + "\nexit 0\n"
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     res = run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-               "-Command", "-"], stdin=script)
+               "-OutputFormat", "Text", "-EncodedCommand", encoded])
     if res.returncode != 0:
-        raise RuntimeError("Windows Firewall error: " + (res.stderr or res.stdout).strip()[:300])
+        raise RuntimeError("Windows Firewall error: " + _ps_error_text(res.stderr or res.stdout)[:300])
     return res.stdout
+
+
+def _ps_error_text(text):
+    """PowerShell writes errors as CLIXML when its output is redirected."""
+    if not text.lstrip().startswith("#< CLIXML"):
+        return text.strip()
+    import re
+    parts = re.findall(r'<S S="Error">(.*?)</S>', text, re.S)
+    msg = "".join(parts).replace("_x000D_", "").replace("_x000A_", " ")
+    msg = msg.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&apos;", "'")
+    return " ".join(msg.split()) or text.strip()
 
 
 def blocked_ranges(allowed, everything):
@@ -302,19 +327,23 @@ def win_killswitch_on(proxy_ips, port):
     status = powershell("(Get-NetFirewallProfile | Where-Object { -not $_.Enabled }).Name -join ','").strip()
     if status:
         raise RuntimeError(f"Windows Firewall is off ({status}). Turn it on, or the kill switch can't work.")
-    v4_allowed = LAN_V4 + ["127.0.0.0/8", "224.0.0.0/4", "255.255.255.255/32"]
+    v4_allowed = LAN_V4 + TAILSCALE_V4 + ["127.0.0.0/8", "224.0.0.0/4", "255.255.255.255/32"]
     v4_allowed += [f"{ip}/32" for ip in proxy_ips if ":" not in ip]
-    v6_allowed = ["::1/128", "fe80::/10", "ff00::/8"]
+    v6_allowed = ["::1/128", "fe80::/10", "ff00::/8"] + TAILSCALE_V6
     ranges = blocked_ranges(v4_allowed, "0.0.0.0/0") + blocked_ranges(v6_allowed, "::/0")
     addr = ",".join(f"'{r}'" for r in ranges)
     name = f"MyVPN block {int(time.time() * 1000)}"
     # Add the new rule first, then remove older ones: no unprotected moment.
     powershell(f"""
 $ErrorActionPreference = 'Stop'
-$cards = @(Get-NetAdapter -IncludeHidden | Where-Object {{ $_.Name -ne '{TUN_DEV}' }} | ForEach-Object {{ $_.Name }})
+# Only adapters with an IP interface: the firewall rejects the whole rule
+# ("interface was not found") if any name in the list has none.
+$cards = @(Get-NetIPInterface | Where-Object {{ $_.InterfaceAlias -ne '{TUN_DEV}' }} |
+  ForEach-Object {{ $_.InterfaceAlias }} | Sort-Object -Unique)
 New-NetFirewallRule -DisplayName '{name}' -Name '{name}' -Group '{WIN_GROUP}' -Direction Outbound `
   -Action Block -Profile Any -InterfaceAlias $cards -RemoteAddress @({addr}) | Out-Null
-Get-NetFirewallRule -Group '{WIN_GROUP}' | Where-Object {{ $_.Name -ne '{name}' }} | Remove-NetFirewallRule
+Get-NetFirewallRule -Group '{WIN_GROUP}' -ErrorAction SilentlyContinue |
+  Where-Object {{ $_.Name -ne '{name}' }} | Remove-NetFirewallRule
 """)
 
 
@@ -438,6 +467,8 @@ class Tunnel:
                 "iproute2-table-index": ROUTE_TABLE,
                 "iproute2-rule-index": RULE_INDEX,
                 "dns-hijack": ["any:53", "tcp://any:53"],
+                # Tailscale's addresses go straight to the Tailscale adapter.
+                "route-exclude-address": TAILSCALE_V4 + TAILSCALE_V6,
             },
             "dns": {
                 "enable": True,
@@ -445,7 +476,9 @@ class Tunnel:
                 "ipv6": False,
                 "enhanced-mode": "fake-ip",
                 "fake-ip-range": "198.18.0.1/16",
-                "fake-ip-filter": ["+.lan", "+.local"],
+                "fake-ip-filter": ["+.lan", "+.local", "+.ts.net"],
+                # Tailnet names (*.ts.net) are answered by Tailscale's MagicDNS.
+                "nameserver-policy": {"+.ts.net": "100.100.100.100"},
                 # Lookups travel through the proxy too: no DNS leak.
                 "nameserver": ["https://1.1.1.1/dns-query#Proxy"],
             },

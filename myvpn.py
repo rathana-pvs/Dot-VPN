@@ -78,7 +78,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 # ------------------------------------------------------------------ settings
 
-DEFAULTS = {"host": "", "port": 10001, "user": "", "killswitch": True,
+DEFAULTS = {"host": "", "port": 10001, "user": "", "killswitch": False,
             "autoreconnect": True, "start_hidden": False}
 
 
