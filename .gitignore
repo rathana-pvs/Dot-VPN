@@ -1,0 +1,14 @@
+# Secrets: real proxy login
+decodo.yaml
+
+# Engine binaries (download mihomo yourself, see README)
+bin/
+
+# Python / build output
+.venv/
+.venv-win/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec

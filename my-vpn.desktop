@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dot VPN
+Comment=Send all traffic through your proxy, with always-on lockdown
+Exec=/home/rathana/Desktop/my-vpn/.venv/bin/python /home/rathana/Desktop/my-vpn/myvpn.py
+Icon=/home/rathana/Desktop/my-vpn/assets/icon.png
+Terminal=false
+Categories=Network;
+StartupWMClass=myvpn.py
