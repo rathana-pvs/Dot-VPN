@@ -1,0 +1,13 @@
+Package: dotvpn
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Dot VPN <noreply@localhost>
+Section: net
+Priority: optional
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.8), nftables, iproute2, pkexec | policykit-1, libxcb-cursor0, libxkbcommon-x11-0, libegl1, libgl1, libfontconfig1, libdbus-1-3
+Recommends: gnome-keyring | kwalletmanager
+Description: One-button SOCKS5 VPN with always-on lockdown
+ Sends all of your PC's traffic through your SOCKS5 proxy using the bundled
+ mihomo tunnel engine. Lockdown blocks the internet whenever the VPN is not
+ connected, so your real IP never leaks.

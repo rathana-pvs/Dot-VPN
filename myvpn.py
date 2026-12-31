@@ -509,24 +509,18 @@ class SettingsDialog(QDialog):
         lay.setContentsMargins(20, 16, 20, 16)
         lay.setSizeConstraint(QLayout.SetFixedSize)  # always exactly fits the fields
 
-        # Brand header: logo, app name, and what this window is.
+        # Brand header: logo and app name on one compact line.
         head = QHBoxLayout()
         logo = QLabel()
-        logo.setPixmap(make_icon("on", 96).pixmap(32, 32))
+        logo.setPixmap(make_icon("on", 96).pixmap(24, 24))
         head.addWidget(logo)
-        head.addSpacing(8)
-        names = QVBoxLayout()
-        names.setSpacing(0)
+        head.addSpacing(6)
         name = QLabel(APP_NAME)
         name.setObjectName("Title")
-        sub = QLabel("Settings")
-        sub.setObjectName("Key")
-        names.addWidget(name)
-        names.addWidget(sub)
-        head.addLayout(names)
+        head.addWidget(name)
         head.addStretch()
         lay.addLayout(head)
-        lay.addSpacing(8)
+        lay.addSpacing(4)
         line = QFrame()
         line.setObjectName("Line")
         lay.addWidget(line)
@@ -566,20 +560,12 @@ class SettingsDialog(QDialog):
         lay.addSpacing(6)
         lay.addWidget(line)
         self.ks, self.ar, self.sh = ToggleSwitch(), ToggleSwitch(), ToggleSwitch()
-        for sw, key, text, hint_text in (
-                (self.ks, "killswitch", "Always-on lockdown", "No internet at all unless the VPN is connected"),
-                (self.ar, "autoreconnect", "Auto-reconnect", "Reconnect by itself after a drop"),
-                (self.sh, "start_hidden", "Start hidden", "Open in the tray, not as a window")):
+        for sw, key, text in ((self.ks, "killswitch", "Always-on lockdown"),
+                              (self.ar, "autoreconnect", "Auto-reconnect"),
+                              (self.sh, "start_hidden", "Start hidden")):
             sw.setChecked(self.s[key])
             r = QHBoxLayout()
-            texts = QVBoxLayout()
-            texts.setSpacing(0)
-            t = QLabel(text)
-            h = QLabel(hint_text)
-            h.setObjectName("Hint")
-            texts.addWidget(t)
-            texts.addWidget(h)
-            r.addLayout(texts)
+            r.addWidget(QLabel(text))
             r.addStretch()
             r.addWidget(sw, 0, Qt.AlignVCenter)
             lay.addSpacing(4)
@@ -984,8 +970,9 @@ class MainWindow(QWidget):
                 return sys.executable, ["--helper"]
             pyw = sys.executable.replace("python.exe", "pythonw.exe")  # no console window
             return pyw, [HELPER]
-        if FROZEN:
-            return "pkexec", [sys.executable, "--helper"]
+        # Linux runs the plain helper file with the system Python, also from the
+        # installed build: it needs only the standard library, and the boot
+        # lockdown service copies that file.
         return "pkexec", ["/usr/bin/python3", HELPER]
 
     def _send(self, msg):
@@ -1212,6 +1199,7 @@ def main():
         return export_icons()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    app.setDesktopFileName("dotvpn")  # matches dotvpn.desktop (icon on Wayland)
     app.setQuitOnLastWindowClosed(False)
     app.setStyle("Fusion")
     apply_theme(app)

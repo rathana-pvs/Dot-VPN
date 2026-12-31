@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    # Boot lockdown runs a root-owned copy of the helper: keep it current.
+    if [ -f /usr/local/lib/myvpn/myvpn_helper.py ]; then
+        install -m 644 /opt/dotvpn/myvpn_helper.py /usr/local/lib/myvpn/myvpn_helper.py
+    fi
+fi
+exit 0

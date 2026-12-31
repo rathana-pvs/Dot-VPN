@@ -46,6 +46,22 @@ If the internet ever stays blocked and the app can't fix it:
 - Linux: run `./fix-internet.sh` (this also turns lockdown off at boot)
 - Windows: double-click `windows\fix-internet.bat`
 
+## Linux install (.deb, Ubuntu/Debian)
+
+```sh
+sudo apt install ./dotvpn_1.0.0_amd64.deb
+```
+
+Then open **Dot VPN** from the app menu (or run `dotvpn`). The package
+includes Python, Qt and the mihomo engine, so nothing else is needed.
+Emergency unblock after installing: `dotvpn-fix-internet`.
+Uninstalling (`sudo apt remove dotvpn`) stops the tunnel and turns lockdown
+off, also at boot.
+
+To build the package yourself: set up `.venv` with `requirements.txt`, put
+the mihomo engine at `bin/mihomo`, then run `linux/build-deb.sh [version]`.
+Output: `dist/dotvpn_<version>_amd64.deb`.
+
 ## Windows setup
 
 1. Install Python 3.10+ from python.org (tick "Add python.exe to PATH").
